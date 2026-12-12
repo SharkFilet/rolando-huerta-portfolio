@@ -99,34 +99,40 @@ function initNavbar(onViewNavigate) {
     }
   });
 
-  // Scroll spy for portfolio sections
-  const sectionLinks = [...menu.querySelectorAll('a[href^="#"]')];
-  const targets = sectionLinks
-    .map((a) => ({ link: a, target: document.querySelector(a.getAttribute('href')) }))
-    .filter((entry) => entry.target);
+  // Use section starts so nested headings stay active after scrolling past them.
+  const targets = [...menu.querySelectorAll('a[data-view="portfolio"][data-scroll-target]')]
+    .map((link) => ({ link, target: document.querySelector(link.dataset.scrollTarget) }))
+    .filter(({ target }) => target);
 
-  if (targets.length && 'IntersectionObserver' in window) {
-    const spy = new IntersectionObserver(
-      (entries) => {
-        if (document.body.dataset.activeView === 'resume') return;
-        for (const entry of entries) {
-          if (!entry.isIntersecting) continue;
-          for (const item of targets) {
-            if (item.target === entry.target) {
-              item.link.setAttribute('aria-current', 'true');
-            } else {
-              item.link.removeAttribute('aria-current');
-            }
-          }
-        }
-      },
-      { rootMargin: '-30% 0px -60% 0px' },
-    );
+  if (!targets.length) return;
+
+  // Heading anchors need the same sticky-header clearance as section anchors.
+  const sectionMargin = getComputedStyle(targets[0].target).scrollMarginTop;
+  for (const { target } of targets) {
+    if (target.matches('h2')) target.style.scrollMarginTop = sectionMargin;
+  }
+
+  function updateSection() {
+    if (document.body.dataset.activeView === 'resume') return;
+    const marker = Math.max(header.getBoundingClientRect().bottom, parseFloat(sectionMargin) || 0) + 2;
+    const atEnd = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 1;
+    const active = atEnd
+      ? targets.at(-1)
+      : targets.findLast(({ target }) => target.getBoundingClientRect().top <= marker);
 
     for (const item of targets) {
-      spy.observe(item.target);
+      if (item === active) {
+        item.link.setAttribute('aria-current', 'true');
+      } else {
+        item.link.removeAttribute('aria-current');
+      }
     }
   }
+
+  window.addEventListener('scroll', updateSection, { passive: true });
+  window.addEventListener('resize', updateSection);
+  window.addEventListener('pageshow', updateSection);
+  updateSection();
 }
 
 function initViewSwitcher() {
